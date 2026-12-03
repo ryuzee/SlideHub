@@ -447,7 +447,7 @@ GEM
       ttfunk
     php-serialization (1.0.0)
       racc
-    pkg-config (1.6.7)
+    pkg-config (1.6.8)
     pp (0.6.4)
       prettyprint
     prettyprint (0.2.1)
@@ -570,7 +570,7 @@ GEM
     reverse_markdown (3.1.0)
       nokogiri
     rexml (3.4.4)
-    rmagick (7.2.0)
+    rmagick (7.3.1)
       observer (~> 0.1)
       pkg-config (~> 1.4)
     ros-apartment (3.4.4)
