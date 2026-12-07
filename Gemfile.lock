@@ -569,7 +569,7 @@ GEM
       railties (>= 7.0)
     reverse_markdown (3.1.0)
       nokogiri
-    rexml (3.4.4)
+    rexml (3.4.5)
     rmagick (7.3.1)
       observer (~> 0.1)
       pkg-config (~> 1.4)
@@ -711,7 +711,7 @@ GEM
       actionview (>= 8.0.0)
       bindex (>= 0.4.0)
       railties (>= 8.0.0)
-    webmock (4.0.0)
+    webmock (4.3.0)
       addressable (>= 2.8.0)
       crack (>= 0.4.6)
       hashdiff (>= 0.4.0, < 2.0.0)
