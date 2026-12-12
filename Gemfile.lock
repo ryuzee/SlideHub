@@ -515,9 +515,9 @@ GEM
     rails-i18n (8.1.0)
       i18n (>= 0.7, < 2)
       railties (>= 8.0.0, < 9)
-    rails_best_practices (1.25.0)
+    rails_best_practices (1.25.1)
       activesupport
-      code_analyzer (~> 0.7.0)
+      code_analyzer (~> 0.7.2)
       erubis
       i18n
       json
@@ -699,7 +699,7 @@ GEM
       kgio (~> 2.6)
       raindrops (~> 0.7)
     uniform_notifier (1.18.1)
-    uri (1.1.2)
+    uri (1.1.3)
     useragent (0.16.11)
     version_gem (1.1.17)
     view_source_map (0.3.0)
