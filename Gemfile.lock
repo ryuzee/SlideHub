@@ -187,7 +187,7 @@ GEM
       activerecord (>= 5.a)
       database_cleaner-core (~> 2.0)
     database_cleaner-core (2.1.0)
-    date (3.7.0)
+    date (3.7.1)
     debug_inspector (1.2.0)
     devise (5.0.4)
       bcrypt (~> 3.0)
@@ -460,7 +460,7 @@ GEM
       coderay (~> 1.1)
       method_source (~> 1.0)
       reline (>= 0.6.0)
-    psych (5.5.4)
+    psych (5.5.5)
       date
       stringio
     public_suffix (6.0.2)
@@ -680,7 +680,7 @@ GEM
       sorbet-runtime
       yard
     spring (4.7.0)
-    stringio (3.2.1)
+    stringio (3.2.3)
     strscan (3.1.8)
     terser (1.2.9)
       execjs (>= 0.3.0, < 3)
