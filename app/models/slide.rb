@@ -26,6 +26,8 @@ require 'securerandom'
 #  user_id        :integer          not null
 #
 class Slide < ApplicationRecord
+  OBJECT_KEY_FORMAT = /\A[0-9a-f]{32}\z/
+
   include WebResource
   belongs_to :user
   delegate :username, to: :user, prefix: true
@@ -43,6 +45,8 @@ class Slide < ApplicationRecord
   validates :description, length: { maximum: 2048 }
   validates :object_key, presence: true
   validates :object_key, uniqueness: true
+  # generate_object_key で作る形だけを受け付ける。前からあるスライドを編集できるよう、キーが変わるときだけ調べる
+  validates :object_key, format: { with: OBJECT_KEY_FORMAT }, allow_blank: true, if: :object_key_changed?
   validates :category_id, presence: true
   # validates :category_id, :presence => true, :inclusion => { :in => Category.all.map(&:id) }
 

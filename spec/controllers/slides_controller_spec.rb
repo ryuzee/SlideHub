@@ -108,6 +108,14 @@ RSpec.describe SlidesController, type: :controller do
       expect { post :create, params: { slide: data.attributes } }.not_to change(Slide, :count)
       expect(response).to redirect_to root_path
     end
+
+    it 'does not create a slide with a key that the site did not make' do
+      data = build(:slide, object_key: '0')
+      login_by_user default_user
+      expect(CloudConfig.provider).not_to receive(:send_message)
+      expect { post :create, params: { slide: data.attributes } }.not_to change(Slide, :count)
+      expect(response).to render_template "slides/#{CloudConfig.service_name}/new"
+    end
   end
 
   describe 'GET #edit' do
@@ -121,6 +129,8 @@ RSpec.describe SlidesController, type: :controller do
       upload_key = response.body[/id="key" name="key" value='([0-9a-f]{32})'/, 1]
       expect(upload_key).to be_present
       expect(upload_key).not_to eq(slide.object_key)
+      policy = JSON.parse(Base64.strict_decode64(response.body[/name="Policy" value='([^']+)'/, 1]))
+      expect(policy['conditions']).to include('key' => upload_key)
     end
 
     it 'redirect to show' do
@@ -184,13 +194,22 @@ RSpec.describe SlidesController, type: :controller do
       previous_key = data.object_key
       login_by_user default_user
       expect(CloudConfig.provider).to receive(:send_message) do |message|
-        expect(JSON.parse(message)).to eq('id' => data.id, 'object_key' => 'replacedkey', 'previous_object_key' => previous_key)
+        expect(JSON.parse(message)).to eq('id' => data.id, 'object_key' => 'a' * 32, 'previous_object_key' => previous_key)
       end
-      post :update, params: { id: data.id, slide: data.attributes.merge('object_key' => 'replacedkey') }
+      post :update, params: { id: data.id, slide: data.attributes.merge('object_key' => 'a' * 32) }
       expect(response).to redirect_to "/slides/#{data.id}"
       saved_record = Slide.find(data.id)
-      expect(saved_record.object_key).to eq('replacedkey')
+      expect(saved_record.object_key).to eq('a' * 32)
       expect(saved_record.convert_status).to eq('unconverted')
+    end
+
+    it 'does not change the key to one that the site did not make' do
+      data = create(:slide)
+      login_by_user default_user
+      expect(CloudConfig.provider).not_to receive(:send_message)
+      post :update, params: { id: data.id, slide: data.attributes.merge('object_key' => '0') }
+      expect(response).to render_template "slides/#{CloudConfig.service_name}/edit"
+      expect(Slide.find(data.id).object_key).to eq(data.object_key)
     end
 
     it 'ignores the convert status sent from the browser' do

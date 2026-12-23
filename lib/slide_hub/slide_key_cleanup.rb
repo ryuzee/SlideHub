@@ -15,7 +15,7 @@ module SlideHub
     # どのスライドからも参照されていないことを確かめてから消す
     def delete_unused(keys)
       keys.each do |key|
-        if key_in_use?(key)
+        if SlideKeyUsage.in_use?(key)
           logger.info("Keep the files of #{key} because a slide still uses it")
           next
         end
@@ -32,16 +32,5 @@ module SlideHub
     private
 
       attr_reader :logger
-
-      def key_in_use?(key)
-        return true if Slide.key_exist?(key)
-        return false unless SlideHub::EnvUtil.fetch('MULTI_TENANT', false)
-
-        in_use = Tenant.pluck(:name).any? do |tenant|
-          Apartment::Tenant.switch(tenant) { Slide.key_exist?(key) }
-        end
-        Apartment::Tenant.reset
-        in_use
-      end
   end
 end

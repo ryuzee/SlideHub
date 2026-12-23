@@ -2,7 +2,7 @@ FactoryBot.define do
   factory :slide, class: Slide do
     name { 'Hoge' }
     description { 'FUGA' }
-    sequence(:object_key) { |n| "abcdefg#{n}" }
+    sequence(:object_key) { |n| n.to_s(16).rjust(32, '0') }
     extension { '.pdf' }
     convert_status { Slide.convert_statuses[:converted] }
     num_of_pages { 1 }

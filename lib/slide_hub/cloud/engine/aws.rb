@@ -183,22 +183,23 @@ module SlideHub
           false
         end
 
+        # 元のファイルはキーそのものの名前で置いてある。前方一致で探すと、同じ文字で始まるほかのキーまで消してしまう
         def self.delete_slide(key)
-          if key.empty?
+          if key.empty? || key.include?('/')
             return false
           end
 
-          files = self.get_file_list(@config.bucket_name, key)
-          self.delete_files(@config.bucket_name, files)
+          self.delete_files(@config.bucket_name, [{ key: key }])
           true
         end
 
+        # 変換後のファイルは「キー/」の下に置いてある。末尾の / がないと、同じ文字で始まるほかのキーまで消してしまう
         def self.delete_generated_files(key)
-          if key.empty?
+          if key.empty? || key.include?('/')
             return false
           end
 
-          files = self.get_file_list(@config.image_bucket_name, key)
+          files = self.get_file_list(@config.image_bucket_name, "#{key}/")
           self.delete_files(@config.image_bucket_name, files)
           true
         end
@@ -233,13 +234,13 @@ module SlideHub
           signer.presigned_url(:get_object, bucket: bucket, key: key)
         end
 
-        def self.create_policy
+        def self.create_policy(key)
           base_time = Time.zone.now.in_time_zone('UTC')
-          self.create_policy_proc(base_time)
+          self.create_policy_proc(base_time, key)
         end
 
         # :reek:UncommunicativeVariableName
-        def self.create_policy_proc(base_time)
+        def self.create_policy_proc(base_time, key)
           if @config.aws_access_id.present? && @config.aws_secret_key.present?
             access_id = @config.aws_access_id
             secret_key = @config.aws_secret_key
@@ -251,20 +252,19 @@ module SlideHub
             secret_key = credential.secret_access_key
             security_token = credential.session_token
           end
-          region = @config.region
-          bucket_name = @config.bucket_name
 
-          self.populate_policy(base_time, access_id, secret_key, security_token, region, bucket_name)
+          self.populate_policy(base_time, access_id, secret_key, security_token, key)
         end
 
-        def self.populate_policy(base_time, access_id, secret_key, security_token, region, bucket_name)
+        def self.populate_policy(base_time, access_id, secret_key, security_token, key)
+          region = @config.region
           date_ymd = base_time.gmtime.strftime('%Y%m%d')
           date_gm = base_time.gmtime.strftime('%Y%m%dT%H%M%SZ')
           acl = 'public-read'
           credential = "#{access_id}/#{date_ymd}/#{region}/s3/aws4_request"
 
           # 1. Create a policy using UTF-8 encoding.
-          policy = JSON.generate(self.upload_policy_document(base_time, bucket_name, acl, credential, date_gm, security_token))
+          policy = JSON.generate(self.upload_policy_document(base_time, acl, credential, date_gm, security_token, key))
           # 2. Convert the UTF-8-encoded policy to Base64. The result is the string to sign.
           base64_policy = Base64.strict_encode64(policy)
           # 3. Create the signature as an HMAC-SHA256 hash of the string to sign.
@@ -285,12 +285,13 @@ module SlideHub
         end
 
         # ブラウザから S3 へ直接アップロードするときのポリシー（2 時間有効）。
+        # 渡したキーにだけアップロードできる。
         # This includes custom meta data named "x-amz-meta-title" for example
         # :reek:LongParameterList
-        def self.upload_policy_document(base_time, bucket_name, acl, credential, date_gm, security_token)
+        def self.upload_policy_document(base_time, acl, credential, date_gm, security_token, key)
           conditions = [
-            { 'bucket' => bucket_name },
-            ['starts-with', '$key', ''],
+            { 'bucket' => @config.bucket_name },
+            { 'key' => key },
             { 'acl' => acl },
             { 'success_action_status' => '201' },
             ['starts-with', '$Content-Type', 'application/octetstream'],

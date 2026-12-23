@@ -149,22 +149,28 @@ module SlideHub
           false
         end
 
+        # 元のファイルはキーそのものの名前で置いてある。前方一致で探すと、同じ文字で始まるほかのキーまで消してしまう
         def self.delete_slide(key)
-          if key.empty?
+          if key.empty? || key.include?('/')
             return false
           end
 
-          files = self.get_file_list(@config.bucket_name, key)
-          self.delete_files(@config.bucket_name, files)
+          create_bs.delete_blob(@config.bucket_name, key)
+          true
+        rescue ::Azure::Core::Http::HTTPError => e
+          # もう無いファイルは、消せたものとして扱う
+          raise unless e.status_code == 404
+
           true
         end
 
+        # 変換後のファイルは「キー/」の下に置いてある。末尾の / がないと、同じ文字で始まるほかのキーまで消してしまう
         def self.delete_generated_files(key)
-          if key.empty?
+          if key.empty? || key.include?('/')
             return false
           end
 
-          files = self.get_file_list(@config.image_bucket_name, key)
+          files = self.get_file_list(@config.image_bucket_name, "#{key}/")
           self.delete_files(@config.image_bucket_name, files)
           true
         end

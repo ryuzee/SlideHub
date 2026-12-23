@@ -3,6 +3,7 @@ require 'rails_helper'
 RSpec.describe SlideHub::ConvertProcedure do
   let(:logger) { instance_double(Logger, info: nil, error: nil) }
   let(:provider) { CloudConfig.provider }
+  let(:new_key) { 'a' * 32 }
 
   # 変換そのもの（ダウンロード、画像化、アップロード）は止めて、キーの扱いと後片付けだけを確かめる
   def build(**keys)
@@ -37,16 +38,16 @@ RSpec.describe SlideHub::ConvertProcedure do
   it 'moves a reconverted slide to the new key and deletes the old one' do
     slide = create(:slide)
     old_key = slide.object_key
-    expect(provider).to receive(:copy_slide).with(old_key, 'newkey').and_return(true)
+    expect(provider).to receive(:copy_slide).with(old_key, new_key).and_return(true)
     expect(provider).to receive(:delete_slide).with(old_key)
     expect(provider).to receive(:delete_generated_files).with(old_key)
-    build(object_key: old_key, new_object_key: 'newkey').run
-    expect(Slide.find(slide.id).object_key).to eq('newkey')
+    build(object_key: old_key, new_object_key: new_key).run
+    expect(Slide.find(slide.id).object_key).to eq(new_key)
   end
 
   it 'keeps the files of a key that another slide still uses' do
     slide = create(:slide)
-    other = create(:slide, object_key: 'sharedkey')
+    other = create(:slide, object_key: 'b' * 32)
     expect(provider).not_to receive(:delete_slide)
     build(object_key: slide.object_key, previous_object_key: other.object_key).run
   end
@@ -73,7 +74,7 @@ RSpec.describe SlideHub::ConvertProcedure do
     it 'gives up and keeps a converted slide as it is when the file is gone' do
       slide = create(:slide)
       expect(logger).to receive(:error).with(/Original file not found/)
-      expect(procedure_for(slide, missing: true, new_object_key: 'newkey').run).to be(true)
+      expect(procedure_for(slide, missing: true, new_object_key: new_key).run).to be(true)
       expect(Slide.find(slide.id)).to be_converted
       expect(Slide.find(slide.id).object_key).to eq(slide.object_key)
     end
@@ -115,15 +116,15 @@ RSpec.describe SlideHub::ConvertProcedure do
         list_json = JSON.parse(File.read(files.find { |path| path.end_with?('list.json') }))
       end
 
-      expect(described_class.new(object_key: slide.object_key, new_object_key: 'newkey', logger: logger).run).to be(true)
+      expect(described_class.new(object_key: slide.object_key, new_object_key: new_key, logger: logger).run).to be(true)
 
-      expect(uploaded[:prefix]).to eq('newkey')
+      expect(uploaded[:prefix]).to eq(new_key)
       expect(uploaded[:names]).to contain_exactly('slide-1.webp', 'slide-2.webp', 'thumbnail.webp', 'thumbnail-16x9.webp',
                                                   'thumbnail-middle.webp', 'transcript.txt', 'list.json')
-      expect(list_json).to eq(%w[newkey/slide-1.webp newkey/slide-2.webp])
+      expect(list_json).to eq(["#{new_key}/slide-1.webp", "#{new_key}/slide-2.webp"])
       saved = Slide.find(slide.id)
       expect([saved.object_key, saved.convert_status, saved.num_of_pages, saved.extension, saved.image_format]).
-        to eq(['newkey', 'converted', 2, '.pdf', 'webp'])
+        to eq([new_key, 'converted', 2, '.pdf', 'webp'])
       expect(saved.pages.list).to eq(list_json)
     end
   end

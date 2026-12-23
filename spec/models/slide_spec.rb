@@ -3,7 +3,7 @@ require 'rails_helper'
 describe 'Slide' do
   let!(:default_user) { create(:default_user) }
   let!(:default_category) { create(:default_category) }
-  let!(:success_data) do { user_id: default_user.id, name: 'dummy', description: 'dummy', object_key: 'dummy', category_id: default_category.id } end
+  let!(:success_data) do { user_id: default_user.id, name: 'dummy', description: 'dummy', object_key: 'd' * 32, category_id: default_category.id } end
 
   before do
     CloudConfig.provider = SlideHub::Cloud::Engine::Aws
@@ -35,6 +35,23 @@ describe 'Slide' do
       data.delete(:object_key)
       slide = Slide.new(data)
       expect(slide.valid?).to eq(false)
+    end
+
+    it 'accepts only a key in the form that generate_object_key makes' do
+      expect(Slide.new(success_data.merge(object_key: Slide.generate_object_key))).to be_valid
+      ['0', 'a' * 31, 'a' * 33, 'A' * 32, 'g' * 32, "#{'a' * 32}/", "#{'a' * 32}\n"].each do |key|
+        slide = Slide.new(success_data.merge(object_key: key))
+        expect(slide).not_to be_valid, "#{key.inspect} was accepted"
+        expect(slide.errors).to include(:object_key)
+      end
+    end
+
+    it 'lets an existing slide with an old key be edited as long as the key stays the same' do
+      slide = create(:slide)
+      slide.update_column(:object_key, 'oldkey')
+      slide = Slide.find(slide.id)
+      expect(slide.update(name: 'Renamed')).to eq(true)
+      expect(slide.update(object_key: 'old')).to eq(false)
     end
 
     it 'is invalid without category' do
@@ -82,9 +99,9 @@ describe 'Slide' do
 
     it 'switches the slide to the new key after reconversion' do
       slide = FactoryBot.create(:slide)
-      Slide.update_after_convert(slide.object_key, 'pdf', 12, new_object_key: 'newkey')
+      Slide.update_after_convert(slide.object_key, 'pdf', 12, new_object_key: 'a' * 32)
       saved = Slide.find(slide.id)
-      expect(saved.object_key).to eq('newkey')
+      expect(saved.object_key).to eq('a' * 32)
       expect(saved.convert_status).to eq('converted')
       expect(saved.num_of_pages).to eq(12)
     end

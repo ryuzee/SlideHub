@@ -221,6 +221,36 @@ describe 'SlideHub::Cloud::Engine::Azure' do
       expect(SlideHub::Cloud::Engine::Azure.delete_generated_files('hoge')).to eq(true)
     end
 
+    it 'deletes only the files of the given key, not those of keys that start with the same letters' do
+      service = double('Blob service')
+      allow(Azure::Storage::Blob::BlobService).to receive(:create).and_return(service)
+      expect(service).to receive(:delete_blob).with('my-bucket', '0')
+      expect(SlideHub::Cloud::Engine::Azure.delete_slide('0')).to eq(true)
+
+      expect(service).to receive(:list_blobs).with('my-image-bucket', { prefix: '0/', max_results: 1000 }).
+        and_return([double(name: '0/slide-1.webp')])
+      expect(service).to receive(:delete_blob).with('my-image-bucket', '0/slide-1.webp')
+      expect(SlideHub::Cloud::Engine::Azure.delete_generated_files('0')).to eq(true)
+    end
+
+    it 'does not delete anything for a key with a slash' do
+      expect(Azure::Storage::Blob::BlobService).not_to receive(:create)
+      expect(SlideHub::Cloud::Engine::Azure.delete_slide('foo/bar')).to eq(false)
+      expect(SlideHub::Cloud::Engine::Azure.delete_generated_files('foo/bar')).to eq(false)
+    end
+
+    it 'treats an original file that is already gone as deleted, but reports other errors' do
+      service = double('Blob service')
+      allow(Azure::Storage::Blob::BlobService).to receive(:create).and_return(service)
+      error = lambda do |status|
+        Azure::Core::Http::HTTPError.allocate.tap { |e| e.instance_variable_set(:@status_code, status) }
+      end
+      allow(service).to receive(:delete_blob).with('my-bucket', 'gone').and_raise(error.call(404))
+      allow(service).to receive(:delete_blob).with('my-bucket', 'busy').and_raise(error.call(503))
+      expect(SlideHub::Cloud::Engine::Azure.delete_slide('gone')).to eq(true)
+      expect { SlideHub::Cloud::Engine::Azure.delete_slide('busy') }.to raise_error(Azure::Core::Http::HTTPError)
+    end
+
     it 'tells that a file is missing only when Blob Storage answers 404' do
       service = double('Blob service')
       allow(Azure::Storage::Blob::BlobService).to receive(:create).and_return(service)

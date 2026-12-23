@@ -149,21 +149,25 @@ describe 'SlideHub::Cloud::Engine::Aws' do
   describe 'create_policy_proc' do
     it 'returns policy' do
       base_time = Time.utc(2016, 1, 1, 23, 59, 59, 0)
-      value = SlideHub::Cloud::Engine::Aws.create_policy_proc(base_time)
-      expect(value['signature']).to eq('af5e492d88ee5c6c50cd576552b8cbd6c0824281b9967df06c107422da930b6d')
+      value = SlideHub::Cloud::Engine::Aws.create_policy_proc(base_time, 'a' * 32)
+      expect(value['signature']).to eq('e9cc927f2a5a6e6511df39fa90071609eb7787015ce914e07174a727734a47ec')
       expect(value['date_ymd']).to eq('20160101')
       expect(value['date_gm']).to eq('20160101T235959Z')
-      expected_policy = 'eyJleHBpcmF0aW9uIjoiMjAxNi0wMS0wMlQwMTo1OTo1OVoiLCJjb25kaXRp'
-      expected_policy += 'b25zIjpbeyJidWNrZXQiOiJteS1idWNrZXQifSxbInN0YXJ0cy13aXRoIiwi'
-      expected_policy += 'JGtleSIsIiJdLHsiYWNsIjoicHVibGljLXJlYWQifSx7InN1Y2Nlc3NfYWN0'
-      expected_policy += 'aW9uX3N0YXR1cyI6IjIwMSJ9LFsic3RhcnRzLXdpdGgiLCIkQ29udGVudC1U'
-      expected_policy += 'eXBlIiwiYXBwbGljYXRpb24vb2N0ZXRzdHJlYW0iXSx7IngtYW16LW1ldGEt'
-      expected_policy += 'dXVpZCI6IjE0MzY1MTIzNjUxMjc0In0sWyJzdGFydHMtd2l0aCIsIiR4LWFt'
-      expected_policy += 'ei1tZXRhLXRhZyIsIiJdLHsieC1hbXotY3JlZGVudGlhbCI6ImF3c19hY2Nl'
-      expected_policy += 'c3NfaWQvMjAxNjAxMDEvYXAtbm9ydGhlYXN0LTEvczMvYXdzNF9yZXF1ZXN0'
-      expected_policy += 'In0seyJ4LWFtei1hbGdvcml0aG0iOiJBV1M0LUhNQUMtU0hBMjU2In0seyJ4'
-      expected_policy += 'LWFtei1kYXRlIjoiMjAxNjAxMDFUMjM1OTU5WiJ9XX0='
-      expect(value['base64_policy']).to eq(expected_policy)
+      policy = JSON.parse(Base64.strict_decode64(value['base64_policy']))
+      expect(policy['expiration']).to eq('2016-01-02T01:59:59Z')
+      expected_conditions = [
+        { 'bucket' => 'my-bucket' },
+        { 'key' => 'a' * 32 },
+        { 'acl' => 'public-read' },
+        { 'success_action_status' => '201' },
+        ['starts-with', '$Content-Type', 'application/octetstream'],
+        { 'x-amz-meta-uuid' => '14365123651274' },
+        ['starts-with', '$x-amz-meta-tag', ''],
+        { 'x-amz-credential' => 'aws_access_id/20160101/ap-northeast-1/s3/aws4_request' },
+        { 'x-amz-algorithm' => 'AWS4-HMAC-SHA256' },
+        { 'x-amz-date' => '20160101T235959Z' },
+      ]
+      expect(policy['conditions']).to eq(expected_conditions)
     end
   end
 
@@ -237,6 +241,25 @@ describe 'SlideHub::Cloud::Engine::Aws' do
       expect(SlideHub::Cloud::Engine::Aws.delete_generated_files('hoge')).to eq(true)
     end
 
+    it 'deletes only the files of the given key, not those of keys that start with the same letters' do
+      client = double('S3 client')
+      allow(Aws::S3::Client).to receive(:new).and_return(client)
+      expect(client).to receive(:delete_objects).with({ bucket: 'my-bucket', delete: { objects: [{ key: '0' }], quiet: true } })
+      expect(SlideHub::Cloud::Engine::Aws.delete_slide('0')).to eq(true)
+
+      listed = double(contents: [double(key: '0/slide-1.webp')])
+      expect(client).to receive(:list_objects).with({ bucket: 'my-image-bucket', max_keys: 1000, prefix: '0/' }).and_return(listed)
+      expect(client).to receive(:delete_objects).
+        with({ bucket: 'my-image-bucket', delete: { objects: [{ key: '0/slide-1.webp' }], quiet: true } })
+      expect(SlideHub::Cloud::Engine::Aws.delete_generated_files('0')).to eq(true)
+    end
+
+    it 'does not delete anything for a key with a slash' do
+      expect(Aws::S3::Client).not_to receive(:new)
+      expect(SlideHub::Cloud::Engine::Aws.delete_slide('foo/bar')).to eq(false)
+      expect(SlideHub::Cloud::Engine::Aws.delete_generated_files('foo/bar')).to eq(false)
+    end
+
     it 'succeeds to get slide download url' do
       expect(SlideHub::Cloud::Engine::Aws.get_slide_download_url('myblob')).to eq('https://signed.example.com')
     end
@@ -285,22 +308,26 @@ describe 'SlideHub::Cloud::Engine::AWS without access_id and secret_key' do
       client = double('S3 client', config: double(credentials: double(credentials: credentials)))
       allow(Aws::S3::Client).to receive(:new).and_return(client)
       base_time = Time.utc(2016, 1, 1, 23, 59, 59, 0)
-      value = SlideHub::Cloud::Engine::Aws.create_policy_proc(base_time)
-      expect(value['signature']).to eq('2a6bee16e76dc0ff59eb057922a305b118ef89cff677507181e54ea65c779875')
+      value = SlideHub::Cloud::Engine::Aws.create_policy_proc(base_time, 'a' * 32)
+      expect(value['signature']).to eq('f20a70b947a43437fed058774a406c2de6acdf59cf897689b5cb81cfb320ec24')
       expect(value['date_ymd']).to eq('20160101')
       expect(value['date_gm']).to eq('20160101T235959Z')
-      expected_policy = 'eyJleHBpcmF0aW9uIjoiMjAxNi0wMS0wMlQwMTo1OTo1OVoiLCJjb25kaXRp'
-      expected_policy += 'b25zIjpbeyJidWNrZXQiOiJteS1idWNrZXQifSxbInN0YXJ0cy13aXRoIiwi'
-      expected_policy += 'JGtleSIsIiJdLHsiYWNsIjoicHVibGljLXJlYWQifSx7InN1Y2Nlc3NfYWN0'
-      expected_policy += 'aW9uX3N0YXR1cyI6IjIwMSJ9LFsic3RhcnRzLXdpdGgiLCIkQ29udGVudC1U'
-      expected_policy += 'eXBlIiwiYXBwbGljYXRpb24vb2N0ZXRzdHJlYW0iXSx7IngtYW16LW1ldGEt'
-      expected_policy += 'dXVpZCI6IjE0MzY1MTIzNjUxMjc0In0sWyJzdGFydHMtd2l0aCIsIiR4LWFt'
-      expected_policy += 'ei1tZXRhLXRhZyIsIiJdLHsieC1hbXotY3JlZGVudGlhbCI6ImlhbV9hY2Nl'
-      expected_policy += 'c3Nfa2V5LzIwMTYwMTAxL2FwLW5vcnRoZWFzdC0xL3MzL2F3czRfcmVxdWVz'
-      expected_policy += 'dCJ9LHsieC1hbXotYWxnb3JpdGhtIjoiQVdTNC1ITUFDLVNIQTI1NiJ9LHsi'
-      expected_policy += 'eC1hbXotZGF0ZSI6IjIwMTYwMTAxVDIzNTk1OVoifSx7IngtYW16LXNlY3Vy'
-      expected_policy += 'aXR5LXRva2VuIjoiaWFtX3Nlc3Npb25fdG9rZW4ifV19'
-      expect(value['base64_policy']).to eq(expected_policy)
+      policy = JSON.parse(Base64.strict_decode64(value['base64_policy']))
+      expect(policy['expiration']).to eq('2016-01-02T01:59:59Z')
+      expected_conditions = [
+        { 'bucket' => 'my-bucket' },
+        { 'key' => 'a' * 32 },
+        { 'acl' => 'public-read' },
+        { 'success_action_status' => '201' },
+        ['starts-with', '$Content-Type', 'application/octetstream'],
+        { 'x-amz-meta-uuid' => '14365123651274' },
+        ['starts-with', '$x-amz-meta-tag', ''],
+        { 'x-amz-credential' => 'iam_access_key/20160101/ap-northeast-1/s3/aws4_request' },
+        { 'x-amz-algorithm' => 'AWS4-HMAC-SHA256' },
+        { 'x-amz-date' => '20160101T235959Z' },
+        { 'x-amz-security-token' => 'iam_session_token' },
+      ]
+      expect(policy['conditions']).to eq(expected_conditions)
     end
   end
 end
