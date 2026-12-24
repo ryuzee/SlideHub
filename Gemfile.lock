@@ -180,7 +180,7 @@ GEM
     crass (1.0.9)
     cssbundling-rails (1.4.3)
       railties (>= 6.0.0)
-    csv (3.3.7)
+    csv (3.3.8)
     database_cleaner (2.1.0)
       database_cleaner-active_record (>= 2, < 3)
     database_cleaner-active_record (2.2.2)
