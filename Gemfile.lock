@@ -570,7 +570,7 @@ GEM
     reverse_markdown (3.1.0)
       nokogiri
     rexml (3.5.3)
-    rmagick (7.3.1)
+    rmagick (7.4.0)
       observer (~> 0.1)
       pkg-config (~> 1.4)
     ros-apartment (3.4.4)
